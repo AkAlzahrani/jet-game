@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sky Dasher - Cartoony Jet Game</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #000; font-family: 'Segoe UI', sans-serif; user-select: none; }
+  canvas { display: block; }
+  #hud { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 20px; pointer-events: none; z-index: 10; }
+  .hud-box { background: rgba(0,0,0,0.45); backdrop-filter: blur(8px); border: 2px solid rgba(255,255,255,0.15); border-radius: 14px; padding: 10px 18px; color: #fff; }
+  #hud-left { display: flex; flex-direction: column; gap: 6px; }
+  #score-display { font-size: 24px; font-weight: 800; }
+  #score-display span { color: #FFD700; }
+  #coin-hud { font-size: 18px; font-weight: 700; color: #FFD700; }
+  #ammo-display { font-size: 16px; font-weight: 700; }
+  #ammo-display span { color: #FF8800; }
+  #ammo-bar { width: 110px; height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; margin-top: 3px; overflow: hidden; }
+  #ammo-bar-fill { height: 100%; background: linear-gradient(90deg, #FF8800, #FFCC00); border-radius: 3px; transition: width 0.15s; }
+  #hud-right { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  #speed-display { font-size: 16px; font-weight: 600; }
+  #speed-display span { color: #00e5ff; }
+  #lives-display { font-size: 20px; letter-spacing: 3px; }
+  #combo-display { position: fixed; top: 42%; left: 50%; transform: translate(-50%, -50%); font-size: 34px; font-weight: 900; color: #FFD700; text-shadow: 0 0 20px rgba(255,215,0,0.8), 0 4px 8px rgba(0,0,0,0.5); pointer-events: none; z-index: 10; opacity: 0; transition: opacity 0.3s; }
+  #near-miss-display { position: fixed; top: 52%; left: 50%; transform: translate(-50%, -50%); font-size: 22px; font-weight: 800; color: #00FFAA; text-shadow: 0 0 15px rgba(0,255,170,0.7); pointer-events: none; z-index: 10; opacity: 0; transition: opacity 0.3s; }
+  #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 28px; height: 28px; pointer-events: none; z-index: 10; opacity: 0.5; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255,255,255,0.7); border-radius: 1px; }
+  #crosshair::before { width: 2px; height: 100%; left: 50%; transform: translateX(-50%); }
+  #crosshair::after { height: 2px; width: 100%; top: 50%; transform: translateY(-50%); }
+  .crosshair-dot { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 3px; height: 3px; background: #FF4444; border-radius: 50%; }
+  #start-screen, #game-over-screen, #upgrade-screen { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; background: linear-gradient(135deg, rgba(20,0,60,0.92), rgba(0,20,80,0.92)); }
+  #start-screen h1 { font-size: 68px; font-weight: 900; margin-bottom: 6px; background: linear-gradient(135deg, #FFD700, #FF6B35, #FF1493); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5)); }
+  #start-screen p, #game-over-screen p { color: rgba(255,255,255,0.65); font-size: 16px; margin-bottom: 6px; }
+  .btn { margin-top: 16px; padding: 14px 42px; font-size: 22px; font-weight: 800; border: none; border-radius: 50px; cursor: pointer; pointer-events: all; background: linear-gradient(135deg, #FFD700, #FF6B35); color: #1a0a2e; box-shadow: 0 4px 20px rgba(255,107,53,0.5); transition: transform 0.2s, box-shadow 0.2s; }
+  .btn:hover { transform: scale(1.05); box-shadow: 0 6px 30px rgba(255,107,53,0.7); }
+  .btn-secondary { background: linear-gradient(135deg, #44BBFF, #6644FF); color: #fff; box-shadow: 0 4px 20px rgba(100,68,255,0.4); }
+  .btn-secondary:hover { box-shadow: 0 6px 30px rgba(100,68,255,0.6); }
+  #game-over-screen h1 { font-size: 52px; font-weight: 900; color: #FF4444; margin-bottom: 8px; text-shadow: 0 4px 12px rgba(255,0,0,0.4); }
+  #final-score { font-size: 38px; font-weight: 800; color: #FFD700; margin: 8px 0; }
+  #run-coins { font-size: 22px; color: #FFD700; font-weight: 700; margin-bottom: 4px; }
+  #total-coins-display { font-size: 20px; color: #FFD700; font-weight: 700; }
+  .hidden { display: none !important; }
+  #upgrade-screen { overflow-y: auto; }
+  #upgrade-screen h1 { font-size: 42px; font-weight: 900; margin-bottom: 6px; background: linear-gradient(135deg, #44BBFF, #6644FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.4)); }
+  #shop-coins { font-size: 24px; font-weight: 800; color: #FFD700; margin-bottom: 20px; }
+  #upgrade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; max-width: 720px; width: 90%; margin-bottom: 16px; }
+  .upgrade-card { background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 18px 16px; text-align: center; transition: transform 0.2s, border-color 0.2s; cursor: pointer; }
+  .upgrade-card:hover { transform: scale(1.03); border-color: rgba(255,255,255,0.3); }
+  .upgrade-card.maxed { border-color: rgba(0,255,170,0.4); }
+  .upgrade-card h3 { color: #fff; font-size: 18px; margin-bottom: 4px; }
+  .upgrade-card .upgrade-desc { color: rgba(255,255,255,0.5); font-size: 12px; margin-bottom: 10px; }
+  .upgrade-card .upgrade-level { display: flex; gap: 4px; justify-content: center; margin-bottom: 10px; }
+  .upgrade-card .level-pip { width: 18px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.15); transition: background 0.3s; }
+  .upgrade-card .level-pip.filled { background: #00FFAA; }
+  .upgrade-card .upgrade-cost { font-size: 16px; font-weight: 800; color: #FFD700; padding: 6px 16px; border-radius: 20px; background: rgba(255,215,0,0.15); display: inline-block; }
+  .upgrade-card .upgrade-cost.cant-afford { color: #FF6666; background: rgba(255,100,100,0.1); }
+  .upgrade-card .upgrade-cost.is-maxed { color: #00FFAA; background: rgba(0,255,170,0.15); }
+  #back-btn { margin-top: 10px; margin-bottom: 30px; }
+  #danger-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; background: radial-gradient(ellipse at center, transparent 40%, rgba(255,0,0,0.15) 100%); opacity: 0; transition: opacity 0.3s; }
+  @media (max-width: 768px) { #start-screen h1 { font-size: 40px; } #upgrade-grid { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div id="danger-overlay"></div>
+<div id="hud" class="hidden">
+  <div id="hud-left">
+    <div class="hud-box" id="score-display">SCORE: <span>0</span></div>
+    <div class="hud-box" id="coin-hud">COINS: <span id="coin-count">0</span></div>
+    <div class="hud-box" id="ammo-display">AMMO: <span>50</span>
+      <div id="ammo-bar"><div id="ammo-bar-fill" style="width:100%"></div></div>
+    </div>
+  </div>
+  <div class="hud-box" id="lives-display"></div>
+  <div id="hud-right">
+    <div class="hud-box" id="speed-display">SPEED: <span>1.0x</span></div>
+  </div>
+</div>
+<div id="combo-display"></div>
+<div id="near-miss-display"></div>
+<div id="crosshair" class="hidden"><div class="crosshair-dot"></div></div>
+
+<div id="start-screen">
+  <h1>SKY DASHER</h1>
+  <p>Fly through the tunnel, dodge barriers, shoot glass walls!</p>
+  <p>Arrow Keys / WASD &bull; Space = boost &bull; Click / F = shoot</p>
+  <div id="menu-coins" style="font-size:22px;font-weight:800;color:#FFD700;margin-top:14px;">COINS: 0</div>
+  <button class="btn" id="start-btn">TAKE OFF!</button>
+  <button class="btn btn-secondary" id="upgrade-btn">UPGRADES</button>
+</div>
+
+<div id="upgrade-screen" class="hidden">
+  <h1>UPGRADE SHOP</h1>
+  <div id="shop-coins">COINS: 0</div>
+  <div id="upgrade-grid"></div>
+  <button class="btn" id="back-btn">BACK</button>
+</div>
+
+<div id="game-over-screen" class="hidden">
+  <h1>GAME OVER</h1>
+  <div id="final-score">0</div>
+  <div id="run-coins">+0 COINS</div>
+  <div id="total-coins-display">Total: 0</div>
+  <p id="high-score-msg"></p>
+  <button class="btn" id="restart-btn">FLY AGAIN</button>
+  <button class="btn btn-secondary" id="go-upgrade-btn">UPGRADES</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════
+//  SAVE DATA
+// ═══════════════════════════════════════════
+function loadData() {
+  return JSON.parse(localStorage.getItem('skyDasherSave') || 'null') || {
+    coins: 0, highScore: 0,
+    upgrades: { speed: 0, armor: 0, firepower: 0, magnet: 0, boost: 0 }
+  };
+}
+function saveData() { localStorage.setItem('skyDasherSave', JSON.stringify(SAVE)); }
+let SAVE = loadData();
+
+const UPGRADES = {
+  speed:     { name: 'Speed',     desc: 'Base flight speed',         maxLvl: 5, costs: [50,100,200,400,800] },
+  armor:     { name: 'Armor',     desc: 'Extra lives per run',       maxLvl: 3, costs: [100,300,600] },
+  firepower: { name: 'Firepower', desc: 'Fire rate & ammo capacity', maxLvl: 4, costs: [75,150,300,600] },
+  magnet:    { name: 'Magnet',    desc: 'Pickup attraction range',   maxLvl: 3, costs: [100,250,500] },
+  boost:     { name: 'Boost',     desc: 'Boost power & max speed',   maxLvl: 3, costs: [100,200,400] }
+};
+
+function getUpgradeEffect(key, lvl) {
+  switch(key) {
+    case 'speed':     return { baseSpeed: 0.8 + lvl * 0.08 };
+    case 'armor':     return { lives: 3 + lvl };
+    case 'firepower': return { fireRate: 0.1 - lvl * 0.015, maxAmmo: 50 + lvl * 15 };
+    case 'magnet':    return { magnetRange: 2.5 + lvl * 2 };
+    case 'boost':     return { maxSpeed: 2.5 + lvl * 0.4, boostAccel: 2 + lvl * 0.8 };
+  }
+}
+
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+const TUBE_R = 10; // tube inner radius
+const STATE = {
+  score: 0, lives: 3, speed: 0.8, baseSpeed: 0.8, maxSpeed: 2.5,
+  boosting: false, combo: 0, comboTimer: 0, gameOver: false, started: false,
+  distance: 0, difficulty: 1, shakeAmount: 0, invincible: 0,
+  ammo: 50, maxAmmo: 50, fireRate: 0.1, fireCooldown: 0, shooting: false,
+  boostAccel: 2, magnetRange: 2.5, coins: 0,
+  surgeTimer: 0, surgeActive: false, surgeMult: 1,
+  dangerZone: false, dangerTimer: 0, dayPhase: 0, lastNearMiss: false
+};
+
+const keys = {};
+let scene, camera, renderer, jet, clock, skyMat;
+const obstacles = [], rings = [], stars = [], particles = [];
+const bullets = [], ammoPickups = [], coinPickups = [], glassObstacles = [];
+const tubeSegments = [];
+
+// ═══════════════════════════════════════════
+//  THREE.JS INIT
+// ═══════════════════════════════════════════
+function init() {
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x112244, 30, 250);
+
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
+  camera.position.set(0, 2, 10);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  document.body.appendChild(renderer.domElement);
+
+  // Ambient lighting inside tube
+  scene.add(new THREE.AmbientLight(0x667799, 0.8));
+  const frontLight = new THREE.DirectionalLight(0xFFEECC, 0.9);
+  frontLight.position.set(0, 5, -20);
+  scene.add(frontLight);
+  const backLight = new THREE.DirectionalLight(0x4488FF, 0.4);
+  backLight.position.set(0, -3, 10);
+  scene.add(backLight);
+
+  buildJet();
+  spawnInitialTube();
+  clock = new THREE.Clock();
+}
+
+// ═══════════════════════════════════════════
+//  TUBE SEGMENTS
+// ═══════════════════════════════════════════
+const TUBE_SEG_LEN = 40;
+const TUBE_COLORS = [
+  { wall: 0x334466, stripe: 0x4488CC, light: 0x44AAFF },
+  { wall: 0x443355, stripe: 0x8844CC, light: 0xAA66FF },
+  { wall: 0x335544, stripe: 0x44CC88, light: 0x66FFAA },
+  { wall: 0x554433, stripe: 0xCC8844, light: 0xFFAA66 },
+];
+
+function makeTubeSegment(z) {
+  const group = new THREE.Group();
+  const colorSet = TUBE_COLORS[Math.floor(Math.random() * TUBE_COLORS.length)];
+
+  // Main tube cylinder (open-ended, player flies inside)
+  const tubeGeo = new THREE.CylinderGeometry(TUBE_R, TUBE_R, TUBE_SEG_LEN, 24, 1, true);
+  const tubeMat = new THREE.MeshPhongMaterial({
+    color: colorSet.wall, side: THREE.BackSide, transparent: true, opacity: 0.85
+  });
+  const tube = new THREE.Mesh(tubeGeo, tubeMat);
+  tube.rotation.x = Math.PI / 2;
+  group.add(tube);
+
+  // Light rings at segment joints
+  const ringGeo = new THREE.TorusGeometry(TUBE_R - 0.1, 0.15, 8, 32);
+  const ringMat = new THREE.MeshBasicMaterial({ color: colorSet.light, transparent: true, opacity: 0.5 });
+  const ring1 = new THREE.Mesh(ringGeo, ringMat);
+  ring1.position.z = -TUBE_SEG_LEN / 2;
+  group.add(ring1);
+
+  // Interior stripes (4 glowing lines running along the tube)
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2;
+    const stripeGeo = new THREE.BoxGeometry(0.12, 0.12, TUBE_SEG_LEN);
+    const stripeMat = new THREE.MeshBasicMaterial({ color: colorSet.stripe, transparent: true, opacity: 0.4 });
+    const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+    stripe.position.set(Math.cos(angle) * (TUBE_R - 0.2), Math.sin(angle) * (TUBE_R - 0.2), 0);
+    group.add(stripe);
+  }
+
+  // Point light inside for glow
+  const pLight = new THREE.PointLight(colorSet.light, 0.5, TUBE_SEG_LEN);
+  pLight.position.z = 0;
+  group.add(pLight);
+
+  group.position.z = z;
+  scene.add(group);
+  tubeSegments.push(group);
+}
+
+function spawnInitialTube() {
+  for (let i = 0; i < 10; i++) {
+    makeTubeSegment(-i * TUBE_SEG_LEN);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  JET
+// ═══════════════════════════════════════════
+function buildJet() {
+  jet = new THREE.Group();
+  const bodyMat = new THREE.MeshToonMaterial({ color: 0xFF4444 });
+  const accentMat = new THREE.MeshToonMaterial({ color: 0xFFFFFF });
+  const darkMat = new THREE.MeshToonMaterial({ color: 0x333333 });
+  const glassMat = new THREE.MeshToonMaterial({ color: 0x44CCFF, transparent: true, opacity: 0.7 });
+  const flameMat = new THREE.MeshToonMaterial({ color: 0xFF8800, emissive: 0xFF4400, emissiveIntensity: 0.5 });
+  const gunMat = new THREE.MeshToonMaterial({ color: 0x555555 });
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 3, 8), bodyMat);
+  body.rotation.x = Math.PI / 2; jet.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.2, 8), bodyMat);
+  nose.rotation.x = -Math.PI / 2; nose.position.z = -2.1; jet.add(nose);
+  const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
+  cockpit.position.set(0, 0.35, -0.5); jet.add(cockpit);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(4, 0.08, 1), bodyMat);
+  wing.position.set(0, -0.05, 0.2); jet.add(wing);
+  [-2, 2].forEach(x => { const t = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.6), accentMat); t.position.set(x, -0.02, 0.2); jet.add(t); });
+  [-1.6, 1.6].forEach(x => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 6), gunMat);
+    b.rotation.x = Math.PI / 2; b.position.set(x, -0.1, -0.5); jet.add(b);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.15, 6), darkMat);
+    m.rotation.x = Math.PI / 2; m.position.set(x, -0.1, -1.1); jet.add(m);
+  });
+  const tailV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1, 0.8), bodyMat);
+  tailV.position.set(0, 0.5, 1.2); jet.add(tailV);
+  const tailH = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 0.5), bodyMat);
+  tailH.position.set(0, 0, 1.3); jet.add(tailH);
+
+  jet.flame = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1, 6), flameMat);
+  jet.flame.rotation.x = Math.PI / 2; jet.flame.position.z = 2; jet.add(jet.flame);
+
+  jet.muzzleFlashL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 4, 4), new THREE.MeshBasicMaterial({ color: 0xFFFF00 }));
+  jet.muzzleFlashL.position.set(-1.6, -0.1, -1.2); jet.muzzleFlashL.visible = false; jet.add(jet.muzzleFlashL);
+  jet.muzzleFlashR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 4, 4), new THREE.MeshBasicMaterial({ color: 0xFFFF00 }));
+  jet.muzzleFlashR.position.set(1.6, -0.1, -1.2); jet.muzzleFlashR.visible = false; jet.add(jet.muzzleFlashR);
+
+  const outline = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.54, 3.05, 8), darkMat);
+  outline.rotation.x = Math.PI / 2; outline.renderOrder = -1; jet.add(outline);
+
+  jet.position.set(0, 0, 0); jet.velX = 0; jet.velY = 0;
+  scene.add(jet);
+}
+
+// ═══════════════════════════════════════════
+//  OBSTACLE TYPES
+// ═══════════════════════════════════════════
+
+// Helper: place organized obstacles in the tube cross-section
+function makeBarrier(z) {
+  const types = ['wallGap', 'fan', 'fan', 'pillars', 'glass', 'closingGate', 'crossBeams'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  const group = new THREE.Group();
+  group.obstacleType = type;
+  group.isGlass = (type === 'glass');
+
+  const colors = [0xFF3366, 0xFF6633, 0x9933FF, 0x33CCFF, 0xFFCC00];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  const mat = new THREE.MeshToonMaterial({ color });
+  const darkMat = new THREE.MeshToonMaterial({ color: 0x222222 });
+
+  if (type === 'fan') {
+    // ── BIG FAN ──
+    // A central hub with rotating blades filling the tube
+    const bladeCount = 3 + Math.floor(Math.random() * 2); // 3 or 4 blades
+    const hubR = 1;
+    const bladeLen = TUBE_R - 1.5; // nearly fill the tube
+    const bladeW = 1.5;
+
+    // Hub
+    const hubMat = new THREE.MeshToonMaterial({ color: 0x666666 });
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(hubR, hubR, 1.5, 16), hubMat);
+    hub.rotation.x = Math.PI / 2;
+    group.add(hub);
+
+    // Hub cap (front)
+    const capMat = new THREE.MeshToonMaterial({ color: 0x888888 });
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(hubR * 0.7, 1, 8), capMat);
+    cap.rotation.x = -Math.PI / 2;
+    cap.position.z = -1;
+    group.add(cap);
+
+    // Blades
+    for (let i = 0; i < bladeCount; i++) {
+      const angle = (i / bladeCount) * Math.PI * 2;
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(bladeW, bladeLen, 0.15),
+        new THREE.MeshToonMaterial({ color: 0xAABBCC })
+      );
+      blade.userData.collidable = true;
+      // Position blade center out from hub
+      blade.position.set(
+        Math.cos(angle) * (hubR + bladeLen / 2),
+        Math.sin(angle) * (hubR + bladeLen / 2),
+        0
+      );
+      blade.rotation.z = angle;
+      group.add(blade);
+
+      // Blade edge stripe
+      const edgeStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(bladeW, 0.15, 0.2),
+        new THREE.MeshToonMaterial({ color: 0xFF4444 })
+      );
+      edgeStripe.position.set(0, bladeLen / 2, 0);
+      blade.add(edgeStripe);
+    }
+
+    // Outer ring connecting blade tips
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(TUBE_R - 1, 0.2, 8, 32),
+      new THREE.MeshToonMaterial({ color: 0x777777 })
+    );
+    group.add(outerRing);
+
+    group.spinSpeed = (0.8 + Math.random() * 1.2) * (Math.random() > 0.5 ? 1 : -1);
+    group.spinAngle = Math.random() * Math.PI;
+
+  } else if (type === 'wallGap') {
+    // ── WALL WITH GAP ──
+    // A disc filling the tube with a rectangular gap
+    const gapAngle = Math.random() * Math.PI * 2;
+    const gapW = 4 + Math.random() * 2;
+    const gapH = 3.5 + Math.random() * 1.5;
+    const gapX = Math.cos(gapAngle) * (TUBE_R * 0.3);
+    const gapY = Math.sin(gapAngle) * (TUBE_R * 0.3);
+
+    // Build wall as a ring of blocks around the tube cross-section, leaving gap
+    const segments = 16;
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      for (let r = 0; r < 3; r++) {
+        const radius = 2 + r * 3;
+        const bx = Math.cos(a) * radius;
+        const by = Math.sin(a) * radius;
+        // Check if this block overlaps the gap
+        if (Math.abs(bx - gapX) < gapW / 2 + 1 && Math.abs(by - gapY) < gapH / 2 + 1) continue;
+        if (Math.sqrt(bx * bx + by * by) > TUBE_R - 0.5) continue;
+        const block = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.8), mat);
+        block.position.set(bx, by, 0);
+        block.userData.collidable = true;
+        group.add(block);
+      }
+    }
+    // Stripes around gap edges
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xFFFF00, transparent: true, opacity: 0.4 });
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(dx === 0 ? gapW : 0.15, dy === 0 ? gapH : 0.15, 0.85), edgeMat);
+      edge.position.set(gapX + dx * gapW / 2, gapY + dy * gapH / 2, 0);
+      group.add(edge);
+    });
+
+  } else if (type === 'pillars') {
+    // ── ORGANIZED PILLARS ──
+    // Evenly spaced pillars in a ring pattern
+    const count = 4 + Math.floor(Math.random() * 3);
+    const ringRadius = TUBE_R * 0.5;
+    const startAngle = Math.random() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      const a = startAngle + (i / count) * Math.PI * 2;
+      const r = 0.6 + Math.random() * 0.4;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 2.5, 8), mat);
+      pillar.rotation.x = Math.PI / 2;
+      pillar.position.set(Math.cos(a) * ringRadius, Math.sin(a) * ringRadius, 0);
+      pillar.userData.collidable = true;
+      group.add(pillar);
+
+      // Decorative ring
+      const deco = new THREE.Mesh(new THREE.TorusGeometry(r + 0.2, 0.08, 6, 12), darkMat);
+      deco.position.copy(pillar.position); deco.position.z -= 1;
+      group.add(deco);
+    }
+
+  } else if (type === 'glass') {
+    // ── GLASS WALL ──
+    const glassMat2 = new THREE.MeshPhysicalMaterial({
+      color: 0x88DDFF, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide
+    });
+    const glassW = 6 + Math.random() * 5;
+    const glassH = 5 + Math.random() * 3;
+    const gx = (Math.random() - 0.5) * 6;
+    const gy = (Math.random() - 0.5) * 4;
+
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(glassW, glassH, 0.15), glassMat2);
+    pane.position.set(gx, gy, 0); pane.userData.isGlassPane = true; pane.userData.collidable = true;
+    group.add(pane);
+
+    // Frame
+    const frameMat = new THREE.MeshToonMaterial({ color: 0x99CCDD });
+    const ft = 0.2;
+    [[ 0, glassH/2 + ft/2, glassW + ft*2, ft], [0, -glassH/2 - ft/2, glassW + ft*2, ft]].forEach(([x,y,w,h]) => {
+      group.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.25), frameMat), { position: new THREE.Vector3(gx+x, gy+y, 0) }));
+    });
+    [[-1],[1]].forEach(([s]) => {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(ft, glassH, 0.25), frameMat);
+      f.position.set(gx + s*(glassW/2 + ft/2), gy, 0); group.add(f);
+    });
+    // Cracks
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.03, glassH*0.4, 0.16),
+        new THREE.MeshBasicMaterial({ color: 0xCCEEFF, transparent: true, opacity: 0.25 }));
+      c.position.set(gx + (Math.random()-0.5)*glassW*0.5, gy + (Math.random()-0.5)*glassH*0.3, 0);
+      c.rotation.z = (Math.random()-0.5)*0.5; group.add(c);
+    }
+    group.glassHealth = 3; group.glassMaxHealth = 3;
+    group.position.z = z; group.passed = false;
+    scene.add(group); obstacles.push(group); glassObstacles.push(group);
+    return;
+
+  } else if (type === 'closingGate') {
+    // ── CLOSING GATE ──
+    // Two semicircle-ish doors that slide in from sides
+    const doorH = TUBE_R * 1.5;
+    const doorW = TUBE_R;
+    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.6), mat);
+    leftDoor.position.set(-doorW / 2 - 1, 0, 0); leftDoor.userData.collidable = true;
+    group.add(leftDoor);
+    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.6), mat);
+    rightDoor.position.set(doorW / 2 + 1, 0, 0); rightDoor.userData.collidable = true;
+    group.add(rightDoor);
+    // Stripes
+    [-1, 1].forEach(side => {
+      for (let i = 0; i < 3; i++) {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.15, 0.65), darkMat);
+        s.position.set(side * (doorW / 2 + 1), -doorH / 2 + 3 + i * 3, 0);
+        group.add(s);
+      }
+    });
+    group.gatePhase = Math.random() * Math.PI * 2;
+    group.gateSpeed = 1.2 + Math.random() * 0.8;
+    group.leftDoor = leftDoor;
+    group.rightDoor = rightDoor;
+    group.doorW = doorW;
+
+  } else if (type === 'crossBeams') {
+    // ── CROSS BEAMS ──
+    // X or + shaped beams across the tube
+    const beamCount = 2 + Math.floor(Math.random() * 2);
+    const baseAngle = Math.random() * Math.PI;
+    for (let i = 0; i < beamCount; i++) {
+      const a = baseAngle + (i / beamCount) * Math.PI;
+      const beam = new THREE.Mesh(
+        new THREE.BoxGeometry(TUBE_R * 1.8, 0.8, 0.5),
+        mat
+      );
+      beam.rotation.z = a;
+      beam.userData.collidable = true;
+      group.add(beam);
+    }
+    // Center hub
+    const hub2 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 8, 8), darkMat);
+    group.add(hub2);
+  }
+
+  group.position.z = z; group.passed = false;
+  scene.add(group); obstacles.push(group);
+}
+
+// ═══════════════════════════════════════════
+//  COLLECTIBLES
+// ═══════════════════════════════════════════
+function makeRing(z) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshToonMaterial({ color: 0xFFD700, emissive: 0xFFAA00, emissiveIntensity: 0.3 });
+  group.add(new THREE.Mesh(new THREE.TorusGeometry(2, 0.2, 8, 24), mat));
+  group.add(new THREE.Mesh(new THREE.RingGeometry(0.5, 1.8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xFFDD44, transparent: true, opacity: 0.15, side: THREE.DoubleSide })));
+  for (let i = 0; i < 6; i++) {
+    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: 0xFFFFAA }));
+    const a = (i / 6) * Math.PI * 2;
+    s.position.set(Math.cos(a) * 2, Math.sin(a) * 2, 0); group.add(s);
+  }
+  // Place inside tube bounds
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.random() * (TUBE_R - 3);
+  group.position.set(Math.cos(angle) * r, Math.sin(angle) * r, z);
+  group.collected = false;
+  scene.add(group); rings.push(group);
+}
+
+function makeStar(z) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshToonMaterial({ color: 0x44FFAA, emissive: 0x22CC66, emissiveIntensity: 0.4 });
+  group.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), mat));
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x44FFAA, transparent: true, opacity: 0.15 })));
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.random() * (TUBE_R - 2);
+  group.position.set(Math.cos(angle) * r, Math.sin(angle) * r, z);
+  group.collected = false;
+  scene.add(group); stars.push(group);
+}
+
+function makeCoin(z) {
+  const group = new THREE.Group();
+  const coinMat = new THREE.MeshToonMaterial({ color: 0xFFD700, emissive: 0xDDAA00, emissiveIntensity: 0.3 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 16), coinMat);
+  disc.rotation.z = Math.PI / 2; group.add(disc);
+  const center = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 16),
+    new THREE.MeshToonMaterial({ color: 0xFFEE55 }));
+  center.rotation.z = Math.PI / 2; group.add(center);
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xFFD700, transparent: true, opacity: 0.1 })));
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.random() * (TUBE_R - 2);
+  group.position.set(Math.cos(angle) * r, Math.sin(angle) * r, z);
+  group.collected = false;
+  scene.add(group); coinPickups.push(group);
+}
+
+function makeAmmoPickup(z) {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshToonMaterial({ color: 0xFF8800, emissive: 0xFF6600, emissiveIntensity: 0.3 });
+  const tipMat = new THREE.MeshToonMaterial({ color: 0xFFCC00, emissive: 0xFFAA00, emissiveIntensity: 0.4 });
+  group.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 8), bodyMat));
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.5, 8), tipMat);
+  tip.position.y = 0.65; group.add(tip);
+  group.add(new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 6, 16),
+    new THREE.MeshBasicMaterial({ color: 0xFF8800, transparent: true, opacity: 0.3 })));
+  const angle = Math.random() * Math.PI * 2;
+  const r = Math.random() * (TUBE_R - 2);
+  group.position.set(Math.cos(angle) * r, Math.sin(angle) * r, z);
+  group.collected = false;
+  scene.add(group); ammoPickups.push(group);
+}
+
+// ═══════════════════════════════════════════
+//  BULLETS
+// ═══════════════════════════════════════════
+function fireBullet() {
+  if (STATE.ammo <= 0 || STATE.fireCooldown > 0) return;
+  STATE.ammo--; STATE.fireCooldown = STATE.fireRate;
+  const side = (STATE.ammo % 2 === 0) ? -1.6 : 1.6;
+  const bullet = new THREE.Mesh(new THREE.SphereGeometry(0.08, 4, 4), new THREE.MeshBasicMaterial({ color: 0xFFFF44 }));
+  const muzzlePos = new THREE.Vector3(side, -0.1, -1.2);
+  jet.localToWorld(muzzlePos); bullet.position.copy(muzzlePos);
+  bullet.velocity = new THREE.Vector3(0, 0, -80); bullet.life = 3;
+  const trail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 4),
+    new THREE.MeshBasicMaterial({ color: 0xFFAA00, transparent: true, opacity: 0.6 }));
+  trail.rotation.x = Math.PI / 2; trail.position.z = 0.4; bullet.add(trail);
+  scene.add(bullet); bullets.push(bullet);
+  if (side < 0) { jet.muzzleFlashL.visible = true; setTimeout(() => jet.muzzleFlashL.visible = false, 50); }
+  else { jet.muzzleFlashR.visible = true; setTimeout(() => jet.muzzleFlashR.visible = false, 50); }
+}
+
+// ═══════════════════════════════════════════
+//  PARTICLES
+// ═══════════════════════════════════════════
+function spawnParticles(pos, color, count) {
+  for (let i = 0; i < count; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshBasicMaterial({ color }));
+    p.position.copy(pos);
+    p.velocity = new THREE.Vector3((Math.random()-0.5)*8, (Math.random()-0.5)*8, (Math.random()-0.5)*4);
+    p.life = 1; scene.add(p); particles.push(p);
+  }
+}
+function shatterGlass(pos) {
+  for (let i = 0; i < 30; i++) {
+    const s = 0.1 + Math.random() * 0.3;
+    const shard = new THREE.Mesh(new THREE.BoxGeometry(s, s, 0.04),
+      new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0x88DDFF : 0xCCEEFF, transparent: true, opacity: 0.6 + Math.random()*0.4 }));
+    shard.position.copy(pos);
+    shard.position.x += (Math.random()-0.5)*4; shard.position.y += (Math.random()-0.5)*4;
+    shard.velocity = new THREE.Vector3((Math.random()-0.5)*12, (Math.random()-0.5)*12, (Math.random()-0.5)*8+4);
+    shard.rotSpeed = new THREE.Vector3((Math.random()-0.5)*10, (Math.random()-0.5)*10, (Math.random()-0.5)*10);
+    shard.life = 1.5; scene.add(shard); particles.push(shard);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  SPAWNING
+// ═══════════════════════════════════════════
+let nextSpawnZ = -50;
+function spawnChunk() {
+  const z = nextSpawnZ;
+  const spacing = Math.max(14, 22 - STATE.difficulty * 0.7);
+
+  makeBarrier(z);
+  makeRing(z + spacing * 0.5);
+
+  // Coin cluster
+  const coinCount = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < coinCount; i++) makeCoin(z + spacing * (0.2 + Math.random() * 0.6));
+
+  if (Math.random() < 0.3) makeStar(z + spacing * 0.35);
+  if (Math.random() < 0.3) makeAmmoPickup(z + spacing * 0.65);
+  if (STATE.difficulty > 3 && Math.random() < 0.3) makeBarrier(z + spacing * 0.5);
+
+  nextSpawnZ = z - spacing;
+}
+
+// ═══════════════════════════════════════════
+//  COLLISIONS
+// ═══════════════════════════════════════════
+function checkCollisions() {
+  const jetPos = jet.position;
+  const magnet = STATE.magnetRange;
+  const jetBox = { hx: 1.2, hy: 0.5, hz: 0.8 };
+
+  // Tube wall collision — clamp to tube radius
+  const distFromCenter = Math.sqrt(jetPos.x * jetPos.x + jetPos.y * jetPos.y);
+  if (distFromCenter > TUBE_R - 1.5) {
+    const a = Math.atan2(jetPos.y, jetPos.x);
+    jetPos.x = Math.cos(a) * (TUBE_R - 1.5);
+    jetPos.y = Math.sin(a) * (TUBE_R - 1.5);
+  }
+
+  // Rings
+  rings.forEach(ring => {
+    if (ring.collected) return;
+    const dist = jetPos.distanceTo(ring.position);
+    if (dist < magnet && dist > 3) ring.position.lerp(jetPos, 0.05);
+    if (dist < 3) {
+      ring.collected = true; STATE.combo++; STATE.comboTimer = 2;
+      const points = 100 * STATE.combo;
+      STATE.score += points;
+      spawnParticles(ring.position, 0xFFD700, 15);
+      showCombo('+' + points + (STATE.combo > 1 ? ' x' + STATE.combo : ''));
+      scene.remove(ring);
+    }
+  });
+
+  // Stars
+  stars.forEach(star => {
+    if (star.collected) return;
+    const dist = jetPos.distanceTo(star.position);
+    if (dist < magnet && dist > 2) star.position.lerp(jetPos, 0.05);
+    if (dist < 2) { star.collected = true; STATE.score += 250; spawnParticles(star.position, 0x44FFAA, 20); showCombo('+250'); scene.remove(star); }
+  });
+
+  // Coins
+  coinPickups.forEach(coin => {
+    if (coin.collected) return;
+    const dist = jetPos.distanceTo(coin.position);
+    if (dist < magnet && dist > 2) coin.position.lerp(jetPos, 0.06);
+    if (dist < 2) { coin.collected = true; STATE.coins++; STATE.score += 25; spawnParticles(coin.position, 0xFFD700, 8); scene.remove(coin); }
+  });
+
+  // Ammo
+  ammoPickups.forEach(ammo => {
+    if (ammo.collected) return;
+    const dist = jetPos.distanceTo(ammo.position);
+    if (dist < magnet && dist > 2.5) ammo.position.lerp(jetPos, 0.05);
+    if (dist < 2.5) {
+      ammo.collected = true; STATE.ammo = Math.min(STATE.maxAmmo, STATE.ammo + 15 + Math.floor(Math.random() * 10));
+      spawnParticles(ammo.position, 0xFF8800, 12); showCombo('AMMO!'); scene.remove(ammo);
+    }
+  });
+
+  // Bullets vs glass
+  for (let bi = bullets.length - 1; bi >= 0; bi--) {
+    const bullet = bullets[bi]; let hit = false;
+    for (let gi = glassObstacles.length - 1; gi >= 0; gi--) {
+      const glass = glassObstacles[gi];
+      if (!glass.parent) continue;
+      if (bullet.position.distanceTo(glass.position) < 14) {
+        for (const child of glass.children) {
+          if (!child.userData.collidable || !child.geometry) continue;
+          const cw = new THREE.Vector3(); child.getWorldPosition(cw);
+          let hr = 2;
+          if (child.geometry.parameters) {
+            const p = child.geometry.parameters;
+            hr = Math.max(p.width||0, p.height||0, p.radiusTop||0, p.radius||0, 1) * 0.5 + 0.3;
+          }
+          if (bullet.position.distanceTo(cw) < hr) {
+            hit = true; glass.glassHealth--;
+            spawnParticles(bullet.position, 0x88DDFF, 5);
+            glass.children.forEach(c => { if (c.material && c.userData.isGlassPane) c.material.opacity = Math.min(0.8, c.material.opacity + 0.15); });
+            if (glass.glassHealth <= 0) {
+              STATE.score += 200; showCombo('SHATTERED! +200'); shatterGlass(glass.position);
+              scene.remove(glass);
+              const oi = obstacles.indexOf(glass); if (oi >= 0) obstacles.splice(oi, 1);
+              glassObstacles.splice(gi, 1);
+            }
+            break;
+          }
+        }
+      }
+      if (hit) break;
+    }
+    if (hit) { scene.remove(bullet); bullets.splice(bi, 1); }
+  }
+
+  // Obstacle collision
+  if (STATE.invincible > 0) return;
+  let nearMiss = false;
+
+  obstacles.forEach(obs => {
+    if (Math.abs(obs.position.z - jetPos.z) > 15) return;
+
+    obs.children.forEach(child => {
+      if (!child.userData.collidable) return;
+      if (!child.geometry || !child.geometry.parameters) return;
+
+      const cw = new THREE.Vector3();
+      child.getWorldPosition(cw);
+      const p = child.geometry.parameters;
+
+      let halfW, halfH, halfD;
+      if (p.width !== undefined) {
+        halfW = (p.width || 1) * 0.5;
+        halfH = (p.height || 1) * 0.5;
+        halfD = (p.depth || 0.8) * 0.5;
+      } else if (p.radiusTop !== undefined) {
+        const r = Math.max(p.radiusTop, p.radiusBottom || p.radiusTop);
+        halfW = r; halfH = r;
+        halfD = (p.height || 1) * 0.5;
+      } else {
+        halfW = 1; halfH = 1; halfD = 0.5;
+      }
+
+      const dx = Math.abs(jetPos.x - cw.x);
+      const dy = Math.abs(jetPos.y - cw.y);
+      const dz = Math.abs(jetPos.z - cw.z);
+      const collX = halfW + jetBox.hx;
+      const collY = halfH + jetBox.hy;
+      const collZ = halfD + jetBox.hz;
+
+      if (dx < collX && dy < collY && dz < collZ) handleHit();
+      else if (dx < collX * 1.3 && dy < collY * 1.3 && dz < collZ + 1.5 && dz >= collZ) nearMiss = true;
+    });
+  });
+
+  if (nearMiss && !STATE.lastNearMiss) { STATE.score += 50; showNearMiss(); }
+  STATE.lastNearMiss = nearMiss;
+}
+
+function handleHit() {
+  if (STATE.invincible > 0 || STATE.gameOver) return;
+  STATE.lives--; STATE.combo = 0; STATE.invincible = 1.5;
+  STATE.shakeAmount = 0.8; STATE.speed = Math.max(STATE.baseSpeed, STATE.speed - 0.3);
+  spawnParticles(jet.position, 0xFF4444, 25); updateHUD();
+  if (STATE.lives <= 0) endGame();
+}
+
+function endGame() {
+  STATE.gameOver = true;
+  const bonusCoins = Math.floor(STATE.score / 100);
+  STATE.coins += bonusCoins;
+  SAVE.coins += STATE.coins;
+  if (STATE.score > SAVE.highScore) SAVE.highScore = STATE.score;
+  saveData();
+  document.getElementById('final-score').textContent = 'SCORE: ' + STATE.score;
+  document.getElementById('run-coins').textContent = '+' + STATE.coins + ' COINS (incl. ' + bonusCoins + ' bonus)';
+  document.getElementById('total-coins-display').textContent = 'Total Coins: ' + SAVE.coins;
+  document.getElementById('high-score-msg').textContent = STATE.score >= SAVE.highScore ? 'NEW HIGH SCORE!' : 'High Score: ' + SAVE.highScore;
+  document.getElementById('game-over-screen').classList.remove('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('crosshair').classList.add('hidden');
+}
+
+// ═══════════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════════
+function updateHUD() {
+  document.querySelector('#score-display span').textContent = STATE.score;
+  document.querySelector('#speed-display span').textContent = STATE.speed.toFixed(1) + 'x';
+  document.getElementById('lives-display').textContent = '\u2764\uFE0F'.repeat(Math.max(0, STATE.lives));
+  document.querySelector('#ammo-display span').textContent = STATE.ammo;
+  document.getElementById('ammo-bar-fill').style.width = (STATE.ammo / STATE.maxAmmo * 100) + '%';
+  document.getElementById('coin-count').textContent = STATE.coins;
+}
+function showCombo(text) { const el = document.getElementById('combo-display'); el.textContent = text; el.style.opacity = '1'; setTimeout(() => el.style.opacity = '0', 800); }
+function showNearMiss() { const el = document.getElementById('near-miss-display'); el.textContent = 'NEAR MISS! +50'; el.style.opacity = '1'; setTimeout(() => el.style.opacity = '0', 600); }
+
+// ═══════════════════════════════════════════
+//  TUBE COLOR CYCLING
+// ═══════════════════════════════════════════
+function updateTubeColors(dt) {
+  STATE.dayPhase += dt * 0.02;
+  const hue = (STATE.dayPhase * 30) % 360;
+  const fogColor = new THREE.Color().setHSL(hue / 360, 0.3, 0.12);
+  scene.fog.color.copy(fogColor);
+  renderer.setClearColor(fogColor);
+}
+
+// ═══════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════
+function update() {
+  if (!STATE.started || STATE.gameOver) { renderer.render(scene, camera); requestAnimationFrame(update); return; }
+
+  const dt = Math.min(clock.getDelta(), 0.05);
+  STATE.distance += STATE.speed * dt * 20;
+  STATE.difficulty = 1 + Math.floor(STATE.distance / 250);
+
+  // Speed surges
+  STATE.surgeTimer -= dt;
+  if (STATE.surgeTimer <= 0) {
+    STATE.surgeActive = !STATE.surgeActive;
+    STATE.surgeTimer = STATE.surgeActive ? 2 + Math.random() * 2 : 5 + Math.random() * 5;
+  }
+  STATE.surgeMult = STATE.surgeActive ? 1.3 : 1;
+
+  // Danger zones
+  STATE.dangerTimer -= dt;
+  if (STATE.dangerTimer <= 0) {
+    STATE.dangerZone = !STATE.dangerZone;
+    STATE.dangerTimer = STATE.dangerZone ? 3 + Math.random() * 2 : 8 + Math.random() * 6;
+  }
+  document.getElementById('danger-overlay').style.opacity = STATE.dangerZone ? '1' : '0';
+
+  // Speed
+  const targetBase = STATE.baseSpeed + STATE.difficulty * 0.12;
+  if (keys[' '] || keys['Space']) {
+    STATE.boosting = true;
+    STATE.speed = Math.min(STATE.speed + dt * STATE.boostAccel, STATE.maxSpeed);
+  } else {
+    STATE.boosting = false;
+    STATE.speed += (targetBase * STATE.surgeMult - STATE.speed) * dt * 2;
+  }
+
+  // Shooting
+  STATE.fireCooldown = Math.max(0, STATE.fireCooldown - dt);
+  if (STATE.shooting) fireBullet();
+
+  // Movement
+  const moveSpeed = 15;
+  let tx = 0, ty = 0;
+  if (keys['ArrowLeft'] || keys['a'] || keys['A']) tx = -1;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) tx = 1;
+  if (keys['ArrowUp'] || keys['w'] || keys['W']) ty = 1;
+  if (keys['ArrowDown'] || keys['s'] || keys['S']) ty = -1;
+
+  if (STATE.dangerZone) {
+    tx += Math.sin(Date.now() * 0.002) * 0.2;
+    ty += Math.cos(Date.now() * 0.003) * 0.15;
+  }
+
+  jet.velX += (tx * moveSpeed - jet.velX) * dt * 5;
+  jet.velY += (ty * moveSpeed - jet.velY) * dt * 5;
+  jet.position.x += jet.velX * dt;
+  jet.position.y += jet.velY * dt;
+
+  // Jet tilt
+  jet.rotation.z = -jet.velX * 0.06;
+  jet.rotation.x = jet.velY * 0.03;
+
+  // Flame
+  const flameScale = STATE.boosting ? 1.5 + Math.sin(Date.now()*0.02)*0.5 : 0.8 + Math.sin(Date.now()*0.01)*0.2;
+  jet.flame.scale.set(1, flameScale * (STATE.surgeActive ? 1.3 : 1), 1);
+
+  // Invincibility
+  STATE.invincible = Math.max(0, STATE.invincible - dt);
+  jet.visible = STATE.invincible > 0 ? Math.sin(Date.now() * 0.03) > 0 : true;
+
+  // World movement
+  const worldSpeed = STATE.speed * 20;
+
+  obstacles.forEach(obs => {
+    obs.position.z += worldSpeed * dt;
+    if (obs.obstacleType === 'fan') {
+      obs.spinAngle += dt * obs.spinSpeed;
+      obs.rotation.z = obs.spinAngle;
+    }
+    if (obs.obstacleType === 'closingGate') {
+      obs.gatePhase += dt * obs.gateSpeed;
+      const openAmount = (Math.sin(obs.gatePhase) + 1) * 0.5;
+      const offset = openAmount * (TUBE_R * 0.35);
+      obs.leftDoor.position.x = -obs.doorW / 2 - 1 - offset;
+      obs.rightDoor.position.x = obs.doorW / 2 + 1 + offset;
+    }
+    if (!obs.passed && obs.position.z > 5) { obs.passed = true; STATE.score += 10; }
+  });
+
+  rings.forEach(r => { if (!r.collected) r.position.z += worldSpeed * dt; });
+  stars.forEach(s => { if (!s.collected) { s.position.z += worldSpeed * dt; s.rotation.y += dt*3; s.rotation.x += dt*2; } });
+  coinPickups.forEach(c => { if (!c.collected) { c.position.z += worldSpeed * dt; c.rotation.y += dt*4; } });
+  ammoPickups.forEach(a => { if (!a.collected) { a.position.z += worldSpeed * dt; a.rotation.y += dt*2; } });
+
+  // Bullets
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    bullets[i].position.z += bullets[i].velocity.z * dt;
+    bullets[i].life -= dt;
+    if (bullets[i].life <= 0 || bullets[i].position.z < -300) { scene.remove(bullets[i]); bullets.splice(i, 1); }
+  }
+
+  // Tube segments
+  tubeSegments.forEach(seg => {
+    seg.position.z += worldSpeed * dt;
+    if (seg.position.z > TUBE_SEG_LEN) {
+      // Recycle to the back
+      const farthest = Math.min(...tubeSegments.map(s => s.position.z));
+      seg.position.z = farthest - TUBE_SEG_LEN;
+    }
+  });
+
+  // Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    if (p.velocity) { p.position.add(p.velocity.clone().multiplyScalar(dt)); p.velocity.y -= 10 * dt; }
+    if (p.rotSpeed) { p.rotation.x += p.rotSpeed.x*dt; p.rotation.y += p.rotSpeed.y*dt; p.rotation.z += p.rotSpeed.z*dt; }
+    p.life -= dt * 2; p.scale.setScalar(Math.max(0, p.life));
+    if (p.life <= 0) { scene.remove(p); particles.splice(i, 1); }
+  }
+
+  // Combo
+  if (STATE.comboTimer > 0) { STATE.comboTimer -= dt; if (STATE.comboTimer <= 0) STATE.combo = 0; }
+
+  // Camera
+  const camZTarget = 10 + STATE.speed * 1.2;
+  camera.position.z += (camZTarget - camera.position.z) * dt * 2;
+  if (STATE.shakeAmount > 0) {
+    camera.position.x = (Math.random()-0.5) * STATE.shakeAmount;
+    camera.position.y = 2 + (Math.random()-0.5) * STATE.shakeAmount;
+    STATE.shakeAmount -= dt * 4;
+  } else {
+    camera.position.x += (jet.position.x * 0.2 - camera.position.x) * dt * 4;
+    camera.position.y += (2 + jet.position.y * 0.12 - camera.position.y) * dt * 4;
+  }
+  if (STATE.dangerZone) {
+    camera.position.x += Math.sin(Date.now()*0.004) * 0.04;
+    camera.position.y += Math.cos(Date.now()*0.005) * 0.03;
+  }
+  camera.lookAt(jet.position.x * 0.3, jet.position.y * 0.2, jet.position.z - 15);
+
+  // Tube color cycle
+  updateTubeColors(dt);
+
+  // Spawn
+  const farthest = obstacles.length > 0 ? Math.min(...obstacles.map(o => o.position.z)) : 0;
+  if (farthest > -200) { for (let i = 0; i < 3; i++) spawnChunk(); }
+
+  // Cleanup
+  cleanupArr(obstacles); cleanupArr(rings, true); cleanupArr(stars, true);
+  cleanupArr(coinPickups, true); cleanupArr(ammoPickups, true);
+  for (let i = glassObstacles.length - 1; i >= 0; i--) {
+    if (!glassObstacles[i].parent || glassObstacles[i].position.z > 20) glassObstacles.splice(i, 1);
+  }
+
+  checkCollisions();
+  updateHUD();
+  renderer.render(scene, camera);
+  requestAnimationFrame(update);
+}
+
+function cleanupArr(arr, checkCollected) {
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (arr[i].position.z > 25 || (checkCollected && arr[i].collected)) {
+      if (!(checkCollected && arr[i].collected)) scene.remove(arr[i]);
+      arr.splice(i, 1);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+//  UPGRADE SHOP
+// ═══════════════════════════════════════════
+function renderUpgradeShop() {
+  document.getElementById('shop-coins').textContent = 'COINS: ' + SAVE.coins;
+  const grid = document.getElementById('upgrade-grid');
+  grid.innerHTML = '';
+  Object.entries(UPGRADES).forEach(([key, def]) => {
+    const lvl = SAVE.upgrades[key] || 0;
+    const maxed = lvl >= def.maxLvl;
+    const cost = maxed ? 0 : def.costs[lvl];
+    const canAfford = SAVE.coins >= cost;
+    const card = document.createElement('div');
+    card.className = 'upgrade-card' + (maxed ? ' maxed' : '');
+    card.innerHTML = `<h3>${def.name}</h3><div class="upgrade-desc">${def.desc}</div>
+      <div class="upgrade-level">${Array.from({length: def.maxLvl}, (_, i) => `<div class="level-pip ${i < lvl ? 'filled' : ''}"></div>`).join('')}</div>
+      <div class="upgrade-cost ${maxed ? 'is-maxed' : (!canAfford ? 'cant-afford' : '')}">${maxed ? 'MAX' : cost + ' coins'}</div>`;
+    if (!maxed && canAfford) {
+      card.addEventListener('click', () => { SAVE.coins -= cost; SAVE.upgrades[key] = lvl + 1; saveData(); renderUpgradeShop(); });
+    }
+    grid.appendChild(card);
+  });
+}
+
+// ═══════════════════════════════════════════
+//  CONTROLS
+// ═══════════════════════════════════════════
+document.addEventListener('keydown', e => { keys[e.key] = true; if (e.key === 'f' || e.key === 'F') STATE.shooting = true; });
+document.addEventListener('keyup', e => { keys[e.key] = false; if (e.key === 'f' || e.key === 'F') STATE.shooting = false; });
+document.addEventListener('mousedown', e => { if (e.button === 0 && STATE.started && !STATE.gameOver) STATE.shooting = true; });
+document.addEventListener('mouseup', e => { if (e.button === 0) STATE.shooting = false; });
+
+let touchStartX = 0, touchStartY = 0;
+document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; });
+document.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const dx = (e.touches[0].clientX - touchStartX) / window.innerWidth;
+  const dy = (e.touches[0].clientY - touchStartY) / window.innerHeight;
+  keys['ArrowLeft'] = dx < -0.02; keys['ArrowRight'] = dx > 0.02;
+  keys['ArrowUp'] = dy < -0.02; keys['ArrowDown'] = dy > 0.02;
+}, { passive: false });
+document.addEventListener('touchend', () => { keys['ArrowLeft']=keys['ArrowRight']=keys['ArrowUp']=keys['ArrowDown']=false; });
+document.addEventListener('touchstart', e => { if (e.touches.length === 2) keys[' '] = true; else keys[' '] = false; if (e.touches.length === 3) STATE.shooting = true; });
+document.addEventListener('touchend', e => { if (e.touches.length < 2) keys[' '] = false; if (e.touches.length < 3) STATE.shooting = false; });
+
+// ═══════════════════════════════════════════
+//  START / RESTART
+// ═══════════════════════════════════════════
+function applyUpgrades() {
+  const u = SAVE.upgrades;
+  const eff = {};
+  Object.entries(u).forEach(([k, lvl]) => { if (lvl > 0) Object.assign(eff, getUpgradeEffect(k, lvl)); });
+  STATE.baseSpeed = eff.baseSpeed || 0.8;
+  STATE.lives = eff.lives || 3;
+  STATE.fireRate = eff.fireRate || 0.1;
+  STATE.maxAmmo = eff.maxAmmo || 50;
+  STATE.ammo = STATE.maxAmmo;
+  STATE.magnetRange = eff.magnetRange || 2.5;
+  STATE.maxSpeed = eff.maxSpeed || 2.5;
+  STATE.boostAccel = eff.boostAccel || 2;
+}
+
+function startGame() {
+  applyUpgrades();
+  STATE.score = 0; STATE.speed = STATE.baseSpeed;
+  STATE.combo = 0; STATE.comboTimer = 0; STATE.gameOver = false;
+  STATE.distance = 0; STATE.difficulty = 1; STATE.invincible = 0;
+  STATE.started = true; STATE.fireCooldown = 0; STATE.shooting = false;
+  STATE.coins = 0; STATE.surgeTimer = 5; STATE.surgeActive = false; STATE.surgeMult = 1;
+  STATE.dangerZone = false; STATE.dangerTimer = 10; STATE.dayPhase = 0; STATE.lastNearMiss = false;
+  nextSpawnZ = -50;
+
+  [...obstacles, ...rings, ...stars, ...particles, ...bullets, ...ammoPickups, ...coinPickups].forEach(o => scene.remove(o));
+  obstacles.length = rings.length = stars.length = particles.length = 0;
+  bullets.length = ammoPickups.length = glassObstacles.length = coinPickups.length = 0;
+
+  // Reset tube positions
+  tubeSegments.forEach((seg, i) => { seg.position.z = -i * TUBE_SEG_LEN; });
+
+  jet.position.set(0, 0, 0); jet.velX = 0; jet.velY = 0; jet.rotation.set(0, 0, 0);
+  camera.position.set(0, 2, 10);
+  for (let i = 0; i < 8; i++) spawnChunk();
+
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('game-over-screen').classList.add('hidden');
+  document.getElementById('upgrade-screen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('crosshair').classList.remove('hidden');
+  document.getElementById('danger-overlay').style.opacity = '0';
+  updateHUD(); clock.getDelta();
+}
+
+function showMenu() {
+  document.getElementById('menu-coins').textContent = 'COINS: ' + SAVE.coins;
+  document.getElementById('start-screen').classList.remove('hidden');
+  document.getElementById('game-over-screen').classList.add('hidden');
+  document.getElementById('upgrade-screen').classList.add('hidden');
+}
+function showUpgradeScreen() {
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('game-over-screen').classList.add('hidden');
+  document.getElementById('upgrade-screen').classList.remove('hidden');
+  renderUpgradeShop();
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+document.getElementById('upgrade-btn').addEventListener('click', showUpgradeScreen);
+document.getElementById('go-upgrade-btn').addEventListener('click', showUpgradeScreen);
+document.getElementById('back-btn').addEventListener('click', showMenu);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Init
+init();
+document.getElementById('menu-coins').textContent = 'COINS: ' + SAVE.coins;
+update();
+</script>
+</body>
+</html>
